@@ -1,0 +1,28 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+
+# runtime data
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+
+# build output
+dist/
+bin/
+/rumahnet
+/rumahnet.exe
+coverage.out
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

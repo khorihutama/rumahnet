@@ -1,0 +1,6 @@
+Opt:48
+Soc:72
+Wifi:64:68
+Fpga:-
+
+success!

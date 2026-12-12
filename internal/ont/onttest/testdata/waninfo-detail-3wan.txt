@@ -1,0 +1,45 @@
+wan number: 3
+------------------------------------------------------------------------------------------------
+Interface             :VOIP
+Status                :Enable
+VLAN                  :100
+HW Addr               :XX:XX:XX:XX:XX:XX
+Service Type          :TR069_VOIP
+Protocol Type         :IPv4
+IP Acquisition        :DHCP(IPv4)
+IPv4 Address          :--
+MTU                   :1500
+MVLAN                 :--
+Binding Options       :--
+------------------------------------------------------------------------------------------------
+Interface             :IPTV
+Status                :Enable
+VLAN                  :111
+HW Addr               :XX:XX:XX:XX:XX:XX
+Service Type          :IPTV
+Protocol Type         :IPv4
+IP Acquisition        :-
+IPv4 Address          :--
+MTU                   :1500
+MVLAN                 :110
+Binding Options       :lan4
+------------------------------------------------------------------------------------------------
+Interface             :INTERNET
+Status                :Enable
+VLAN                  :200
+HW Addr               :XX:XX:XX:XX:XX:XX
+Service Type          :INTERNET
+Protocol Type         :IPv4&IPv6
+IP Acquisition        :PPPoE(IPv4)/None(IPv6)
+Prefix Acquisition    :DHCPv6-PD
+IPv4 Address          :10.0.2.111/32
+IPv6 Prefix           :2001:db8:1234:5678::/64
+IPv6 GUA              :2001:db8:1234:5678:XXXX:XXXX:XXXX:XXXX/128
+IPv6 LLA              :fe80::XXXX:XXXX:XXXX:XXXX/64
+MTU                   :1492
+MVLAN                 :--
+802.1p Policy         :Use specified value
+802.1p                :0
+Binding Options       :lan2,lan3,ssid1
+------------------------------------------------------------------------------------------------
+success!

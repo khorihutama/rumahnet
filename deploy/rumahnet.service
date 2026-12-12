@@ -1,0 +1,57 @@
+# systemd unit for the HG680P (Armbian, user armbian).
+# Layout: /home/armbian/rumahnet/{rumahnet, .env, data/}
+# Install:
+#   install -d -m 700 /home/armbian/rumahnet/data
+#   sudo install -m 644 deploy/rumahnet.service /etc/systemd/system/rumahnet.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now rumahnet
+# Logs: journalctl -u rumahnet -f
+
+[Unit]
+Description=RumahNet Command Center (read-only ONT collector, dashboard and Telegram alerts)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=armbian
+Group=armbian
+WorkingDirectory=/home/armbian/rumahnet
+ExecStart=/home/armbian/rumahnet/rumahnet --env /home/armbian/rumahnet/.env
+Restart=on-failure
+RestartSec=30s
+
+# Keep the footprint small on the 2 GB box. Measured on loopback with 30
+# days of samples (43,200 rows): see README "Resource use".
+Environment=GOMEMLIMIT=48MiB
+MemoryMax=96M
+Nice=5
+
+# Hardening: the service reads its .env, writes only the SQLite folder,
+# opens outbound TCP (ONT Telnet, Telegram) and one HTTP listener.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/armbian/rumahnet/data
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

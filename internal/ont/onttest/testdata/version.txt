@@ -1,0 +1,7 @@
+display version
+hardware version          = 1A3D.C
+main software version     = V5R020C10S246
+standby software version  = V5R020C10S246
+uboot version             = 2020.01
+
+success!

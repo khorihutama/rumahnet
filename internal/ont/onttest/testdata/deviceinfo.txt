@@ -1,0 +1,19 @@
+*************** device information ***************
+Manufacturer     = Huawei Technologies Co., Ltd
+ManufacturerOUI  = 00259E
+ModelName        = HG8245W5-6T
+Description      = EchoLife HG8245W5-6T GPON Terminal (CLASS B+/PRODUCT ID:[SN-REDACTED]/CHIP:[CHIP-ID-REDACTED])
+ManufactureInfo  = [SN-REDACTED].C402
+ProductClass     = HG8245W5-6T
+SpecVersion      = 1.0
+ProvisioningCode =
+UpTime           = 8 day(s) 03:00:58
+ReleaseTime      = 2023-03-02_20:25:40
+UpPort mode      = 1
+DeviceAlias      =
+TotalMemory      = 256 Mbytes
+TotalFlash       = 128 Mbytes
+HardwareInfo     = GPON 4*GE + 2.4G/5G Wi-Fi + 2POTS + 1USB
+*************************************************
+
+success!

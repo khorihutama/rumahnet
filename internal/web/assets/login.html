@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Masuk · RumahNet</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="login-body">
+<header class="top">
+  <p class="brand">RumahNet</p>
+</header>
+<main class="login">
+  <h1>Masuk ke RumahNet</h1>
+  <p class="note">Dashboard status ONT dan pemakaian data rumah. Akun diatur lewat <code>DASHBOARD_USER</code> dan <code>DASHBOARD_PASSWORD</code> di file <code>.env</code>.</p>
+  {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+    <button type="submit" class="btn btn-primary">Masuk</button>
+  </form>
+</main>
+<footer class="foot">
+  <p>RumahNet {{.Version}}</p>
+</footer>
+</body>
+</html>

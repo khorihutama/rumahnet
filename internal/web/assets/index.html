@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RumahNet · Status jaringan rumah</title>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <p class="brand">RumahNet</p>
+  <dl class="clocks">
+    <div class="clock">
+      <dt>Sekarang</dt>
+      <dd><time class="clock-now" id="now">--:--:--</time> <span class="clock-meta" id="now-meta"></span></dd>
+    </div>
+    <div class="clock" id="data-clock">
+      <dt>Data ONT</dt>
+      <dd><span class="clock-data" id="updated">Memuat data…</span> <span class="clock-meta" id="updated-age"></span></dd>
+    </div>
+  </dl>
+  {{if .Auth}}
+  <form method="post" action="/logout" class="logout">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="btn btn-quiet">Keluar</button>
+  </form>
+  {{end}}
+</header>
+
+<main class="grid">
+  <section class="state is-loading" id="state" aria-live="polite">
+    <h1 id="state-title">Memuat status…</h1>
+    <p id="state-detail">Mengambil data terakhir dari collector.</p>
+    <button type="button" class="btn" id="retry" hidden>Coba muat ulang sekarang</button>
+  </section>
+
+  <section class="panel span-7" aria-labelledby="h-optic" data-live>
+    <div class="panel-head">
+      <h2 id="h-optic">Sinyal optik</h2>
+      <p class="as-of" data-as-of></p>
+    </div>
+    <div class="reading reading-main">
+      <p class="label">Daya terima (RxPower)</p>
+      <p class="value"><span id="rx">-</span><span class="unit">dBm</span></p>
+      <div class="ruler" id="rx-ruler" aria-hidden="true"><span class="band"></span><span class="mark"></span></div>
+      <p class="hint" id="rx-hint"></p>
+    </div>
+    <dl class="facts">
+      <div><dt>Daya kirim (TxPower)</dt><dd><span id="tx">-</span> dBm</dd></div>
+      <div><dt>Status link</dt><dd id="link">-</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel span-5" aria-labelledby="h-temp" data-live>
+    <div class="panel-head">
+      <h2 id="h-temp">Suhu ONT</h2>
+      <p class="as-of" data-as-of></p>
+    </div>
+    <div class="reading">
+      <p class="label">SoC</p>
+      <p class="value"><span id="soc">-</span><span class="unit">°C</span></p>
+      <div class="ruler ruler-max" id="soc-ruler" aria-hidden="true"><span class="band"></span><span class="mark"></span></div>
+    </div>
+    <div class="reading">
+      <p class="label">Modul optik</p>
+      <p class="value"><span id="optic">-</span><span class="unit">°C</span></p>
+      <div class="ruler ruler-max" id="optic-ruler" aria-hidden="true"><span class="band"></span><span class="mark"></span></div>
+    </div>
+    <dl class="facts">
+      <div><dt>Wi-Fi (2,4 / 5 GHz)</dt><dd id="wifi">-</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel span-12" aria-labelledby="h-speed" data-live>
+    <div class="panel-head">
+      <h2 id="h-speed">Kecepatan rata-rata <span class="head-note" id="speed-window">(~60 dtk)</span></h2>
+      <p class="as-of" data-as-of></p>
+    </div>
+    <div class="usage">
+      <div class="reading"><p class="label">Download</p><p class="value"><span id="speed-rx">-</span><span class="unit" id="speed-rx-unit"></span></p></div>
+      <div class="reading"><p class="label">Upload</p><p class="value"><span id="speed-tx">-</span><span class="unit" id="speed-tx-unit"></span></p></div>
+    </div>
+    <p class="note" id="speed-note">Rata-rata dari selisih counter PON antara dua poll terakhir, bukan kecepatan per detik.</p>
+  </section>
+
+  <section class="panel span-6" aria-labelledby="h-wan" data-live>
+    <div class="panel-head">
+      <h2 id="h-wan">Koneksi WAN</h2>
+      <p class="as-of" data-as-of></p>
+    </div>
+    <dl class="facts">
+      <div><dt>Status</dt><dd id="wan-status">-</dd></div>
+      <div><dt>IPv4</dt><dd id="wan-ip">-</dd></div>
+      <div><dt>Jenis alamat</dt><dd id="wan-class">-</dd></div>
+      <div><dt>Bisa diakses dari internet</dt><dd id="wan-cgnat">-</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel span-6" aria-labelledby="h-dev" data-live>
+    <div class="panel-head">
+      <h2 id="h-dev">Perangkat ONT</h2>
+      <p class="as-of" data-as-of></p>
+    </div>
+    <dl class="facts">
+      <div><dt>Model</dt><dd id="model">-</dd></div>
+      <div><dt>Firmware</dt><dd id="firmware">-</dd></div>
+      <div><dt>Uptime</dt><dd id="uptime">-</dd></div>
+      <div><dt>Durasi poll</dt><dd id="poll-ms">-</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel span-12" aria-labelledby="h-traffic">
+    <div class="panel-head">
+      <h2 id="h-traffic">Pemakaian data bulan ini</h2>
+      <p class="as-of" id="traffic-month"></p>
+    </div>
+    <p class="note" id="traffic-state">Memuat pemakaian data…</p>
+    <div class="usage" id="usage" hidden>
+      <div class="reading"><p class="label">Download</p><p class="value" id="dl">-</p></div>
+      <div class="reading"><p class="label">Upload</p><p class="value" id="ul">-</p></div>
+      <div class="reading reading-total"><p class="label">Total</p><p class="value" id="total">-</p></div>
+    </div>
+    <p class="note" id="traffic-events" hidden></p>
+    <h3 class="sub">Arsip bulan sebelumnya</h3>
+    <p class="note" id="archive-empty">Belum ada bulan yang diarsipkan. Bulan berjalan masuk arsip saat bulan berganti.</p>
+    <div class="table-wrap" id="archive-wrap" hidden>
+      <table>
+        <thead><tr><th scope="col">Bulan</th><th scope="col">Download</th><th scope="col">Upload</th><th scope="col">Total</th><th scope="col">Reboot ONT</th><th scope="col">Wrap counter</th></tr></thead>
+        <tbody id="archive"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel span-12" aria-labelledby="h-trend">
+    <div class="panel-head">
+      <h2 id="h-trend">Tren</h2>
+      <div class="segmented" role="group" aria-label="Rentang waktu">
+        <button type="button" class="btn" data-range="24h" aria-pressed="true">24 jam</button>
+        <button type="button" class="btn" data-range="7d" aria-pressed="false">7 hari</button>
+      </div>
+    </div>
+    <p class="note" id="trend-state">Memuat riwayat…</p>
+    <figure class="chart">
+      <figcaption id="rx-caption">RxPower (dBm).</figcaption>
+      <div id="chart-rx"></div>
+    </figure>
+    <figure class="chart">
+      <figcaption>Suhu (°C): <span class="key key-solid">SoC</span> <span class="key key-dash">modul optik</span>. <span id="temp-limit"></span></figcaption>
+      <div id="chart-temp"></div>
+    </figure>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>RumahNet {{.Version}}. Data ONT dibaca lewat Telnet read-only, halaman ini diperbarui tiap 30 detik.</p>
+</footer>
+</body>
+</html>

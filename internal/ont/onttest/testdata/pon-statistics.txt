@@ -1,0 +1,33 @@
+GPON statistic as follow:
+Rx unicast packets    : 269851584
+Tx unicast packets    : 227158763
+Rx broadcast packets  : 0
+Tx broadcast packets  : 3
+Rx multicast packets  : 389434342
+Tx multicast packets  : 0
+Dropped packets       : 0
+
+Tx ploam              : 701854480
+Tx omci               : 954
+Tx gem                : 330658984
+Bip err               : 0
+Rx ploam right        : 443900
+Rx ploam wrong        : 0
+Rx ploam drop         : 0
+Rx omci               : 760
+Rx gem                : 680652051
+Rx mc gem             : 403826507
+Ds key switch         : 0
+Rx omci overflow      : 0
+Tx octets             : 2521621067
+Tx packets            : 227158766
+Rx oversize           : 26454
+Rx octets             : 681344514
+Rx packets            : 659285926
+Rx undersize          : 0
+Rx 64 octets          : 58509
+Rx 65 to 127 octets   : 54400577
+Rx 128 to 255 octets  : 14046312
+Rx 256 to 511 octets  : 15206519
+Rx 512 to 1023 octets : 7119832
+Rx 1024 to 1518 octets: 568427723

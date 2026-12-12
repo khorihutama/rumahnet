@@ -1,0 +1,15 @@
+LinkStatus  : ok
+Voltage      : 3312 (mV)
+Bias         : 8 (mA)
+Temperature  : 48 (C)
+RxPower      : -16.04 (dBm)
+TxPower      :  2.36 (dBm)
+RfRxPower    : -- (dBm)
+RfOutputPower: -- (dBmV)
+VendorName   : HUAWEI
+VendorSN     : [VENDOR-SN-REDACTED]
+VendorRev    :
+VendorPN     : HW-BOB-0008
+DateCode     : 230922
+
+success!
