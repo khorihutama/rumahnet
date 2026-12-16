@@ -17,9 +17,9 @@ import (
 // Replies use Telegram's HTML parse mode, in Indonesian, with numbers
 // written the Indonesian way (decimal comma) and times as 24-hour HH:MM:SS
 // in the host time zone. Every value passes through telegram.Esc, B, I or
-// Code. Replies never contain the WAN address, the IPv6 prefix or error
-// texts: the WAN is shown by state and class, IPv6 as on or off, and poll
-// errors by kind.
+// Code. Replies never contain the ONT management address, MAC addresses,
+// the IPv6 prefix or raw error texts: WAN IPv4 is shown with its class on
+// /status, IPv6 as on or off, and poll errors by kind.
 
 var (
 	esc  = telegram.Esc
@@ -128,11 +128,8 @@ func (b *Bot) statusText(context.Context) string {
 		w.add(kv("Link optik", orDash(o.LinkStatus)))
 	}
 	if wan := snap.WAN; wan != nil {
-		s := kv("WAN", orDash(wan.Status))
-		if wan.BehindCGNAT {
-			s += esc(" · di balik CGNAT")
-		}
-		w.add(s)
+		w.add(kv("WAN", orDash(wan.Status)))
+		w.add(wanIPv4Line(wan))
 		w.add(kv("IPv6", onOff(wan.HasIPv6Prefix)))
 	}
 	w.add(speedLine(st))
@@ -162,6 +159,44 @@ func onOff(on bool) string {
 		return "aktif"
 	}
 	return "tidak aktif"
+}
+
+func wanClassLabel(c ont.AddressClass, behindCGNAT bool) string {
+	switch c {
+	case ont.ClassRFC1918:
+		return "CGNAT (RFC 1918)"
+	case ont.ClassRFC6598:
+		return "CGNAT (RFC 6598)"
+	case ont.ClassPublic:
+		return "IP publik"
+	case ont.ClassOther:
+		return "alamat khusus"
+	case ont.ClassNone:
+		return ""
+	default:
+		if behindCGNAT {
+			return "di balik CGNAT"
+		}
+		return ""
+	}
+}
+
+// wanIPv4Line formats the WAN IPv4 address alongside its class for /status,
+// without empty parentheses or dangling separators when the address is absent.
+func wanIPv4Line(wan *ont.WAN) string {
+	addr := strings.TrimSpace(wan.IPv4)
+	label := wanClassLabel(wan.IPv4Class, wan.BehindCGNAT)
+	if addr == "" {
+		if label == "" {
+			return kv("IPv4", "tidak ada")
+		}
+		return kv("IPv4", "—") + esc(" · "+label)
+	}
+	line := kv("IPv4", addr)
+	if label != "" {
+		line += esc(" · " + label)
+	}
+	return line
 }
 
 // speedLine is the average over the last poll window, labelled with its

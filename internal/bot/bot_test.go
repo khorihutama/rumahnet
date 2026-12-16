@@ -138,7 +138,7 @@ func newRig(t *testing.T, mods ...func(*Options)) *rig {
 		Device:      &ont.Device{Model: "HG8245W5-6T", UptimeSeconds: 8*86400 + 3600},
 		Optic:       &ont.Optic{LinkStatus: "ok", RxPowerDBm: f64(-16.05), TxPowerDBm: f64(2.36)},
 		Temps:       &ont.Temperatures{SoCC: f64(72), OpticC: f64(48)},
-		WAN:         &ont.WAN{Status: "Connected", IPv4: "203.0.113.56", BehindCGNAT: true, HasIPv6Prefix: true},
+		WAN:         &ont.WAN{Status: "Connected", IPv4: "10.0.2.111", IPv4Class: ont.ClassRFC1918, BehindCGNAT: true, HasIPv6Prefix: true},
 	}, nil)
 	r.st.SetThroughput(&status.Throughput{RxBps: 1e6, TxBps: 1e5, WindowSec: 60, At: t0}, "")
 	r.api = newFakeAPI()
@@ -253,7 +253,7 @@ func TestBotCommands(t *testing.T) {
 			"<code>/history</code> Ringkasan", "<code>/health</code> Kesehatan", "<code>/help</code> Daftar", "tidak membuka sesi Telnet"},
 		{"<b>🏠 RumahNet Command Center</b>"},
 		{"🟢 <b>Status RumahNet</b>", "Kesehatan: <code>normal</code>",
-			"<b>Koneksi &amp; Kecepatan</b>", "Link optik: <code>ok</code>", "WAN: <code>Connected</code> · di balik CGNAT", "IPv6: <code>aktif</code>",
+			"<b>Koneksi &amp; Kecepatan</b>", "Link optik: <code>ok</code>", "WAN: <code>Connected</code>", "IPv4: <code>10.0.2.111</code> · CGNAT (RFC 1918)", "IPv6: <code>aktif</code>",
 			"⬇️ <code>1,00 Mbps</code>  ⬆️ <code>100,0 Kbps</code>  <i>rata-rata ~60 dtk</i>",
 			"<b>Optik &amp; Perangkat</b>", "Rx: <code>-16,05 dBm</code> · Tx: <code>2,36 dBm</code>",
 			"Suhu SoC: <code>72,0 °C</code> · optik: <code>48,0 °C</code>", "Uptime ONT: <code>8 hari 1 jam</code>",
@@ -280,10 +280,13 @@ func TestBotCommands(t *testing.T) {
 				t.Errorf("reply %d lacks %q:\n%s", k, p, r.api.sent[k].text)
 			}
 		}
-		for _, leak := range []string{"203.0.113", "2001:", "::"} {
+		for _, leak := range []string{"2001:", "::", "192.168.100.1"} {
 			if strings.Contains(strings.ToLower(r.api.sent[k].text), leak) {
 				t.Errorf("reply %d leaks %q", k, leak)
 			}
+		}
+		if k != 2 && ipv4Re.MatchString(r.api.sent[k].text) {
+			t.Errorf("non-status reply %d has an ipv4:\n%s", k, r.api.sent[k].text)
 		}
 	}
 	if len(r.api.answers) != 2 || r.api.answers[0] != [2]string{"cbhistory", ""} || r.api.answers[1] != [2]string{"cbbogus", "Tombol tidak dikenal."} {
@@ -548,7 +551,8 @@ var (
 // TestRepliesAreSafeHTML renders every reply, in good, failing and
 // database-less states, with markup in every text the ONT or the build can
 // supply, and checks each is valid Telegram HTML with the values escaped
-// and no address, chat id or secret.
+// and no ONT management address, IPv6, MAC, chat id or secret. Only /status
+// carries the WAN IPv4 address.
 func TestRepliesAreSafeHTML(t *testing.T) {
 	r := newRig(t, func(o *Options) { o.Version = `v1<script>&"x"` })
 	r.st.Record(t0.Add(-5*time.Second), &ont.Snapshot{
@@ -556,7 +560,7 @@ func TestRepliesAreSafeHTML(t *testing.T) {
 		Device:      &ont.Device{Model: "<b>HG</b>", UptimeSeconds: 100},
 		Optic:       &ont.Optic{LinkStatus: "<i>los</i> & 'x'", RxPowerDBm: f64(-30), TxPowerDBm: f64(2)},
 		Temps:       &ont.Temperatures{SoCC: f64(90), OpticC: f64(70)},
-		WAN:         &ont.WAN{Status: "a<b>c", IPv4: "203.0.113.56", HasIPv6Prefix: false},
+		WAN:         &ont.WAN{Status: "a<b>c", IPv4: "203.0.113.56", IPv4Class: ont.ClassPublic, HasIPv6Prefix: false},
 		Errors:      []string{"dial 192.168.100.1 password=hunter2"},
 	}, nil)
 	ctx := context.Background()
@@ -581,17 +585,22 @@ func TestRepliesAreSafeHTML(t *testing.T) {
 		if !strings.Contains(first, "<b>") {
 			t.Errorf("reply %d: no bold header: %q", k, first)
 		}
-		for _, leak := range []string{"<script", "<i>los", "a<b>c", "<b>HG", "hunter2", "refused", "1001234", "TEST-TOKEN"} {
+		for _, leak := range []string{"<script", "<i>los", "a<b>c", "<b>HG", "hunter2", "refused", "192.168.100.1", "192.0.2.1", "1001234", "TEST-TOKEN"} {
 			if strings.Contains(text, leak) {
 				t.Errorf("reply %d leaks %q:\n%s", k, leak, text)
 			}
 		}
-		if ipv4Re.MatchString(text) || ipv6Re.MatchString(text) || macRe.MatchString(text) {
-			t.Errorf("reply %d has an address:\n%s", k, text)
+		if ipv6Re.MatchString(text) || macRe.MatchString(text) {
+			t.Errorf("reply %d has ipv6/mac:\n%s", k, text)
+		}
+		isStatus := k == 1 || k == 5
+		if !isStatus && ipv4Re.MatchString(text) {
+			t.Errorf("non-status reply %d has an ipv4:\n%s", k, text)
 		}
 	}
 	status := texts[1]
 	for _, want := range []string{"🟡 <b>Status RumahNet</b>", "<code>&lt;i&gt;los&lt;/i&gt; &amp; &#39;x&#39;</code>", "WAN: <code>a&lt;b&gt;c</code>",
+		"IPv4: <code>203.0.113.56</code> · IP publik",
 		"IPv6: <code>tidak aktif</code>", "⚠️ <code>1</code> bagian data gagal dibaca.", "⚠️ Rx di luar batas <code>-25 s.d. -8 dBm</code>"} {
 		if !strings.Contains(status, want) {
 			t.Errorf("status lacks %q:\n%s", want, status)
@@ -602,5 +611,34 @@ func TestRepliesAreSafeHTML(t *testing.T) {
 	}
 	if !strings.Contains(texts[8], "🔴 Database tidak tersedia.") || !strings.Contains(texts[10], "SQLite: <code>error (no database)</code>") {
 		t.Errorf("no-database replies:\n%s\n%s", texts[8], texts[10])
+	}
+}
+
+func TestBotStatusWANIPv4Variants(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		wan  ont.WAN
+		want string
+	}{
+		{"rfc1918", ont.WAN{Status: "Enable", IPv4: "10.0.2.111", IPv4Class: ont.ClassRFC1918, BehindCGNAT: true}, "IPv4: <code>10.0.2.111</code> · CGNAT (RFC 1918)"},
+		{"rfc6598", ont.WAN{Status: "Enable", IPv4: "100.64.3.4", IPv4Class: ont.ClassRFC6598, BehindCGNAT: true}, "IPv4: <code>100.64.3.4</code> · CGNAT (RFC 6598)"},
+		{"public", ont.WAN{Status: "Enable", IPv4: "203.0.113.56", IPv4Class: ont.ClassPublic}, "IPv4: <code>203.0.113.56</code> · IP publik"},
+		{"other", ont.WAN{Status: "Enable", IPv4: "169.254.1.1", IPv4Class: ont.ClassOther}, "IPv4: <code>169.254.1.1</code> · alamat khusus"},
+		{"none", ont.WAN{Status: "Disconnected", IPv4: "", IPv4Class: ont.ClassNone}, "IPv4: <code>tidak ada</code>"},
+		{"empty", ont.WAN{Status: "Disconnected"}, "IPv4: <code>tidak ada</code>"},
+		{"html-escape", ont.WAN{Status: "Enable", IPv4: "10.0.0.1<x>", IPv4Class: ont.ClassRFC1918, BehindCGNAT: true}, "IPv4: <code>10.0.0.1&lt;x&gt;</code> · CGNAT (RFC 1918)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := wanIPv4Line(&tc.wan)
+			if got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+			if strings.Contains(got, "()") {
+				t.Fatalf("empty parens in %q", got)
+			}
+			if err := telegram.CheckHTML(got); err != nil {
+				t.Fatalf("invalid HTML %q: %v", got, err)
+			}
+		})
 	}
 }
