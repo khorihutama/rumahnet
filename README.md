@@ -45,7 +45,7 @@ A small Go service for a home network node. It reads telemetry from a Huawei HG8
 - **Dashboard** (`HTTP_BIND`, default `127.0.0.1:8080`): one page served from the binary, with no CDN or external file, so it works offline on the LAN and on a 390 px phone screen.
   - Line state first: normal, needs checking (RxPower out of range, link not `ok`, too hot, sections that failed), stale, ONT unreachable or login rejected. Values from an old or failed poll are dimmed and labelled with their time; they are never shown as fresh.
   - Optical signal, temperatures and Wi-Fi radios with the alert limits drawn as a range ruler.
-  - WAN status, IPv4 and whether the line is behind CGNAT, ONT model, firmware and uptime.
+  - WAN status, WAN IPv4 alongside its CGNAT/public address class (also summarized in the status banner), ONT model, firmware and uptime.
   - Average download and upload speed over the last poll interval, or `—` with the reason.
   - Download, upload and total for the current month, the corrections applied, and a table of earlier months.
   - 24-hour and 7-day SVG trends for RxPower and SoC/optical temperature.
@@ -56,7 +56,7 @@ A small Go service for a home network node. It reads telemetry from a Huawei HG8
   - ONT unreachable (after `ALERT_FAIL_AFTER` failed polls), and recovery
   - ONT rejected the login, sent once with no reminders, and recovery
   - ONT reboot (uptime went down)
-  - WAN IPv4 change, labelled as CGNAT (RFC 1918 or RFC 6598) or public; the address itself is not sent
+  - WAN IPv4 change, showing the previous and current WAN IPv4 addresses together with their class: CGNAT (RFC 1918 or RFC 6598) or public
   - RxPower outside `RX_POWER_MIN_DBM`..`RX_POWER_MAX_DBM`
   - optical link not `ok`
   - SoC or optical temperature at or above its limit
@@ -67,7 +67,7 @@ A small Go service for a home network node. It reads telemetry from a Huawei HG8
   | Command | Reply |
   |---|---|
   | `/start`, `/help` | the command list, with buttons for the four commands below |
-  | `/status` | line state, RxPower, temperatures, WAN status, ONT uptime and the average speed |
+  | `/status` | line state, RxPower, temperatures, WAN status, WAN IPv4 and class, ONT uptime and the average speed |
   | `/traffic` | data usage this month, the corrections applied and the last archived months |
   | `/history` | the last 24 hours: sample count, RxPower and temperature range, average and peak speed |
   | `/health` | collector state, last poll and error kind, version, process uptime, SQLite check |
@@ -92,7 +92,7 @@ A small Go service for a home network node. It reads telemetry from a Huawei HG8
 ## Security model
 
 - **Read-only commands only.** `Session.Run` refuses any command outside the six-entry allowlist. A test parses every non-test source file and fails if a string literal starts with a write verb (`set`, `save`, `reboot`, `reset`, `restore`, `delete`, ...). The only exception is the exact SQLite retention statement `DELETE FROM samples WHERE ts < ?`, listed by its full text.
-- **No identifiers stored.** Parsers copy whitelisted fields only. Serial numbers, the WAN MAC address, the IPv6 prefix and interface identifiers and credentials never enter a snapshot, the API, a log line or a Telegram message. The database and Telegram messages also leave out the WAN IP address and error texts: they keep or show the address class and an outcome code only.
+- **No device identifiers stored.** Parsers copy whitelisted fields only. Serial numbers, the WAN MAC address, the IPv6 prefix and interface identifiers, ONT management addresses, raw error texts and credentials never enter the API or a Telegram message. The SQLite database also leaves out the WAN IPv4 address (storing the address class only); the live WAN IPv4 from the ONT is shown in the dashboard, `/status`, and WAN IPv4 change alerts alongside its address class.
 - **Dashboard login.**
   - Any `HTTP_BIND` other than loopback refuses to start until `DASHBOARD_USER` and `DASHBOARD_PASSWORD` are set. When they are set, the login applies on loopback as well.
   - The password needs at least 8 characters; control characters and invalid UTF-8 are refused.
