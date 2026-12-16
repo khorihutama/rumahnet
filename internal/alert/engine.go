@@ -43,9 +43,9 @@ const (
 )
 
 // Alert is one notification. It carries no credentials, serial numbers,
-// MAC addresses, WAN addresses or error texts: snapshots hold no
-// identifiers, the WAN address is reported by class only, and poll errors
-// by kind.
+// MAC addresses, IPv6 prefixes, ONT management addresses or raw error texts:
+// snapshots hold no device identifiers, poll errors are reported by kind,
+// and WAN IPv4 changes include the WAN address together with its class.
 type Alert struct {
 	Key   string
 	Level Level
@@ -181,7 +181,7 @@ type Engine struct {
 
 	uptime     int64
 	haveUptime bool
-	ipv4       string // compared only, never sent
+	ipv4       string // previous WAN IPv4, reported on change
 	ipv4Class  ont.AddressClass
 	haveIPv4   bool
 
@@ -254,8 +254,11 @@ func (e *Engine) Observe(at time.Time, snap *ont.Snapshot, pollErr error) []Aler
 		if e.haveIPv4 && w.IPv4 != e.ipv4 {
 			emit(e.event(at, KeyWANIPv4, Alert{
 				Title: "Alamat IPv4 WAN Berubah",
-				Facts: []Fact{{"Sebelumnya", className(e.ipv4Class)}, {"Sekarang", className(w.IPv4Class)}},
-				Note:  describeClass(w.IPv4Class) + " Alamat lengkap tidak dikirim ke Telegram.",
+				Facts: []Fact{
+					{"Sebelumnya", formatWANIPv4(e.ipv4, e.ipv4Class)},
+					{"Sekarang", formatWANIPv4(w.IPv4, w.IPv4Class)},
+				},
+				Note: describeClass(w.IPv4Class),
 			}))
 		}
 		e.ipv4, e.ipv4Class, e.haveIPv4 = w.IPv4, w.IPv4Class, true
@@ -360,20 +363,39 @@ func describeClass(c ont.AddressClass) string {
 	}
 }
 
-// className names an address class without the address.
-func className(c ont.AddressClass) string {
+// classTag is the concise class label placed in parentheses after an address.
+func classTag(c ont.AddressClass) string {
 	switch c {
 	case ont.ClassRFC1918:
-		return "CGNAT (RFC 1918)"
+		return "CGNAT · RFC 1918"
 	case ont.ClassRFC6598:
-		return "CGNAT (RFC 6598)"
+		return "CGNAT · RFC 6598"
 	case ont.ClassPublic:
 		return "IP publik"
 	case ont.ClassNone:
 		return "tidak ada"
-	default:
+	case ont.ClassOther:
 		return "alamat khusus"
+	default:
+		return ""
 	}
+}
+
+// formatWANIPv4 pairs the WAN IPv4 address with its class, falling back
+// cleanly without empty parentheses when the address or class is absent.
+func formatWANIPv4(addr string, c ont.AddressClass) string {
+	addr = strings.TrimSpace(addr)
+	tag := classTag(c)
+	if addr == "" {
+		if tag == "" || c == ont.ClassNone {
+			return "tidak ada"
+		}
+		return tag
+	}
+	if tag == "" || c == ont.ClassNone {
+		return addr
+	}
+	return addr + " (" + tag + ")"
 }
 
 // formatUptime is "8 hari 03:00:00".

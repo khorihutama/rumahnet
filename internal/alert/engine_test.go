@@ -164,39 +164,71 @@ func TestRebootAfterOutageAlertsBoth(t *testing.T) {
 
 func TestWANIPv4Change(t *testing.T) {
 	e := NewEngine(DefaultConfig())
+	cgnat2 := healthy()
+	cgnat2.WAN.IPv4, cgnat2.WAN.IPv4Class = "10.0.4.55", ont.ClassRFC1918
 	public := healthy()
 	public.WAN.IPv4, public.WAN.IPv4Class = "203.0.113.56", ont.ClassPublic
-	cgnat := healthy()
-	cgnat.WAN.IPv4, cgnat.WAN.IPv4Class = "100.64.3.4", ont.ClassRFC6598
+	cgnat6598 := healthy()
+	cgnat6598.WAN.IPv4, cgnat6598.WAN.IPv4Class = "100.64.3.4", ont.ClassRFC6598
 	none := healthy()
 	none.WAN.IPv4, none.WAN.IPv4Class = "", ont.ClassNone
 
 	res := run(t, e,
 		step{0, healthy(), nil},
-		step{1 * time.Hour, public, nil},
+		step{1 * time.Hour, cgnat2, nil},
 		step{2 * time.Hour, public, nil},
-		step{3 * time.Hour, cgnat, nil},
-		step{4 * time.Hour, none, nil},
+		step{3 * time.Hour, public, nil},
+		step{4 * time.Hour, cgnat6598, nil},
+		step{5 * time.Hour, none, nil},
+		step{6 * time.Hour, cgnat2, nil},
 	)
 	expect(t, res[1], KeyWANIPv4+":event")
-	if h := res[1][0].HTML(); !strings.Contains(h, "Sebelumnya: <code>CGNAT (RFC 1918)</code>") ||
-		!strings.Contains(h, "Sekarang: <code>IP publik</code>") || !strings.Contains(h, "IP publik: bisa dijangkau") {
+	if h := res[1][0].HTML(); !strings.Contains(h, "Sebelumnya: <code>10.0.2.111 (CGNAT · RFC 1918)</code>") ||
+		!strings.Contains(h, "Sekarang: <code>10.0.4.55 (CGNAT · RFC 1918)</code>") ||
+		strings.Contains(h, "tidak dikirim ke Telegram") {
 		t.Fatalf("html = %q", h)
 	}
-	expect(t, res[2])
-	expect(t, res[3], KeyWANIPv4+":event")
-	if h := res[3][0].HTML(); !strings.Contains(h, "Sekarang: <code>CGNAT (RFC 6598)</code>") {
+	expect(t, res[2], KeyWANIPv4+":event")
+	if h := res[2][0].HTML(); !strings.Contains(h, "Sebelumnya: <code>10.0.4.55 (CGNAT · RFC 1918)</code>") ||
+		!strings.Contains(h, "Sekarang: <code>203.0.113.56 (IP publik)</code>") || !strings.Contains(h, "IP publik: bisa dijangkau") {
 		t.Fatalf("html = %q", h)
 	}
+	expect(t, res[3])
 	expect(t, res[4], KeyWANIPv4+":event")
-	if h := res[4][0].HTML(); !strings.Contains(h, "Sekarang: <code>tidak ada</code>") {
+	if h := res[4][0].HTML(); !strings.Contains(h, "Sebelumnya: <code>203.0.113.56 (IP publik)</code>") ||
+		!strings.Contains(h, "Sekarang: <code>100.64.3.4 (CGNAT · RFC 6598)</code>") {
 		t.Fatalf("html = %q", h)
 	}
-	for _, r := range res {
-		for _, a := range r {
-			if h := a.HTML(); ipv4.MatchString(h) {
-				t.Fatalf("WAN address sent: %q", h)
-			}
+	expect(t, res[5], KeyWANIPv4+":event")
+	if h := res[5][0].HTML(); !strings.Contains(h, "Sebelumnya: <code>100.64.3.4 (CGNAT · RFC 6598)</code>") ||
+		!strings.Contains(h, "Sekarang: <code>tidak ada</code>") || strings.Contains(h, "()") {
+		t.Fatalf("html = %q", h)
+	}
+	expect(t, res[6], KeyWANIPv4+":event")
+	if h := res[6][0].HTML(); !strings.Contains(h, "Sebelumnya: <code>tidak ada</code>") ||
+		!strings.Contains(h, "Sekarang: <code>10.0.4.55 (CGNAT · RFC 1918)</code>") || strings.Contains(h, "()") {
+		t.Fatalf("html = %q", h)
+	}
+}
+
+func TestFormatWANIPv4Fallbacks(t *testing.T) {
+	for _, tc := range []struct {
+		addr  string
+		class ont.AddressClass
+		want  string
+	}{
+		{"10.0.2.111", ont.ClassRFC1918, "10.0.2.111 (CGNAT · RFC 1918)"},
+		{"100.64.3.4", ont.ClassRFC6598, "100.64.3.4 (CGNAT · RFC 6598)"},
+		{"203.0.113.56", ont.ClassPublic, "203.0.113.56 (IP publik)"},
+		{"169.254.1.1", ont.ClassOther, "169.254.1.1 (alamat khusus)"},
+		{"", ont.ClassNone, "tidak ada"},
+		{"", "", "tidak ada"},
+		{"", ont.ClassRFC1918, "CGNAT · RFC 1918"},
+		{"10.0.2.111", "", "10.0.2.111"},
+		{"10.0.2.111", ont.ClassNone, "10.0.2.111"},
+	} {
+		if got := formatWANIPv4(tc.addr, tc.class); got != tc.want {
+			t.Errorf("formatWANIPv4(%q, %q) = %q, want %q", tc.addr, tc.class, got, tc.want)
 		}
 	}
 }
@@ -335,8 +367,9 @@ var (
 
 // TestEveryAlertIsSafeHTML drives every key through problem, reminder and
 // recovery with hostile values and checks each message: valid Telegram
-// HTML, badge and bold title first, timestamp last, short, and no address,
-// MAC, credential or raw error text.
+// HTML, badge and bold title first, timestamp last, short, and no ONT
+// management address, IPv6, MAC, credential or raw error text. Only the
+// WAN IPv4 change alert may carry WAN IPv4 addresses.
 func TestEveryAlertIsSafeHTML(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.FailAfter, cfg.Cooldown, cfg.Remind = 1, time.Minute, time.Hour
@@ -386,13 +419,16 @@ func TestEveryAlertIsSafeHTML(t *testing.T) {
 		if n := utf8.RuneCountInString(h); n > 600 {
 			t.Errorf("%s: %d characters", a.Key, n)
 		}
-		for _, leak := range []string{"hunter2", "admin", "refused", "<b>los", `"x"`} {
+		for _, leak := range []string{"hunter2", "admin", "refused", "192.168.100.1", "<b>los", `"x"`} {
 			if strings.Contains(h, leak) {
 				t.Errorf("%s leaks %q:\n%s", a.Key, leak, h)
 			}
 		}
-		if ipv4.MatchString(h) || ipv6.MatchString(h) || mac.MatchString(h) {
-			t.Errorf("%s: address in %q", a.Key, h)
+		if ipv6.MatchString(h) || mac.MatchString(h) {
+			t.Errorf("%s: ipv6/mac in %q", a.Key, h)
+		}
+		if a.Key != KeyWANIPv4 && ipv4.MatchString(h) {
+			t.Errorf("%s: unexpected ipv4 in %q", a.Key, h)
 		}
 	}
 	for _, k := range []string{
