@@ -677,9 +677,38 @@ func TestAPIStatusMinimizesData(t *testing.T) {
 			t.Errorf("/api/status leaks %q: %s", bad, r.body)
 		}
 	}
-	for _, want := range []string{`"last_error_kind":"unreachable"`, `"has_ipv6_prefix":true`, `"health":"ont_unreachable"`} {
+	for _, want := range []string{`"last_error_kind":"unreachable"`, `"has_ipv6_prefix":true`, `"health":"ont_unreachable"`, `"ipv4":"203.0.113.56"`} {
 		if !strings.Contains(r.body, want) {
 			t.Errorf("/api/status lacks %s: %s", want, r.body)
+		}
+	}
+}
+
+// The WAN panel and normal state summary show the actual WAN IPv4 alongside its
+// address class without hiding it behind a label alone.
+func TestDashboardShowsWANIPv4WithClass(t *testing.T) {
+	f := newFixture(t, true)
+	page := f.do("GET", "/", nil, f.session(), nil).body
+	for _, want := range []string{
+		`<p class="label">IPv4 WAN</p>`,
+		`<span id="wan-ip">-</span><span class="wan-badge" id="wan-badge" hidden></span>`,
+		`id="wan-class"`, `id="wan-cgnat"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("dashboard lacks %s", want)
+		}
+	}
+	js := f.do("GET", "/assets/app.js", nil, nil, nil).body
+	for _, want := range []string{
+		"function wanSummary(w)",
+		`WAN IPv4 ${ip} (${tag})`,
+		`rfc1918: "CGNAT · RFC 1918"`,
+		`rfc6598: "CGNAT · RFC 6598"`,
+		`public: "IP publik"`,
+		`badge.hidden = !(wanIP && wanTag);`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %q", want)
 		}
 	}
 }

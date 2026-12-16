@@ -141,6 +141,28 @@ function issues(snap) {
   return out;
 }
 
+const WAN_CLASS = {
+  rfc1918: "Privat RFC 1918 (CGNAT ISP)",
+  rfc6598: "Shared RFC 6598 (CGNAT)",
+  public: "Publik",
+  none: "Tidak ada IPv4",
+  other: "Khusus (tidak dirutekan)",
+};
+const WAN_TAG = {
+  rfc1918: "CGNAT · RFC 1918",
+  rfc6598: "CGNAT · RFC 6598",
+  public: "IP publik",
+  other: "Alamat khusus",
+};
+
+function wanSummary(w) {
+  if (!w) return "";
+  const ip = w.ipv4 ? w.ipv4.trim() : "";
+  const tag = WAN_TAG[w.ipv4_class] || (w.behind_cgnat ? "CGNAT" : "");
+  if (!ip) return "WAN tanpa IPv4";
+  return tag ? `WAN IPv4 ${ip} (${tag})` : `WAN IPv4 ${ip}`;
+}
+
 function renderState(st) {
   const box = $("state");
   let cls, title, detail;
@@ -156,7 +178,8 @@ function renderState(st) {
     } else {
       cls = "is-ok";
       title = "Jalur internet normal";
-      detail = `Poll terakhir berhasil pukul ${clock.format(new Date(st.last_ok_at))}.`;
+      const wanInfo = wanSummary(st.snapshot && st.snapshot.wan);
+      detail = `Poll terakhir berhasil pukul ${clock.format(new Date(st.last_ok_at))}` + (wanInfo ? ` · ${wanInfo}.` : ".");
     }
   }
   box.className = "state " + cls;
@@ -195,10 +218,15 @@ function renderSnapshot(st) {
   ruler("optic-ruler", t.optic_c, 20, 80, 20, lim.optic_max_c);
   setText("wifi", t.wifi_c && t.wifi_c.length ? t.wifi_c.map((c) => num1.format(c) + " °C").join(" / ") : "-");
 
-  const classes = { rfc1918: "Privat RFC 1918 (CGNAT ISP)", rfc6598: "Shared RFC 6598 (CGNAT)", public: "Publik", none: "Tidak ada IPv4", other: "Khusus (tidak dirutekan)" };
+  const wanIP = w && w.ipv4 ? w.ipv4.trim() : "";
+  const wanTag = w ? (WAN_TAG[w.ipv4_class] || (w.behind_cgnat ? "CGNAT" : "")) : "";
   setText("wan-status", w ? w.status || "-" : "-");
-  setText("wan-ip", w && w.ipv4 ? w.ipv4 : "-");
-  setText("wan-class", w ? classes[w.ipv4_class] || w.ipv4_class : "-");
+  setText("wan-ip", w ? (wanIP || "Tidak ada IPv4") : "-");
+  const badge = $("wan-badge");
+  badge.textContent = wanIP && wanTag ? wanTag : "";
+  badge.hidden = !(wanIP && wanTag);
+  badge.classList.toggle("is-public", Boolean(w && wanIP && w.ipv4_class === "public"));
+  setText("wan-class", w ? WAN_CLASS[w.ipv4_class] || w.ipv4_class || "-" : "-");
   setText("wan-cgnat", w ? (w.behind_cgnat ? "Tidak, di balik CGNAT" : w.ipv4_class === "public" ? "Ya, IP publik" : "Tidak") : "-");
 
   setText("model", d ? d.model || "-" : "-");
